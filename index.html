@@ -1,0 +1,115 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#101827">
+<title>ECHO LIFE – تجربة الهاتف</title>
+<style>
+:root{color-scheme:dark;--bg:#101827;--panel:#1b293b;--line:#31445c;--accent:#63d6c5;--muted:#b7c5d6}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:#f5f8fc;font-family:system-ui,-apple-system,"Segoe UI",sans-serif;padding:20px}
+main{max-width:680px;margin:auto}header{text-align:center;margin:12px 0 22px}h1{margin:0;color:var(--accent);letter-spacing:2px}p{color:var(--muted);line-height:1.7}
+.panel{background:var(--panel);border:1px solid var(--line);border-radius:18px;padding:16px;margin:14px 0}
+video,canvas,img{width:100%;border-radius:12px;background:#080d14;display:block;max-height:55vh;object-fit:contain}
+.actions{display:flex;gap:10px;flex-wrap:wrap;margin-top:12px}
+button{border:0;border-radius:12px;padding:13px 16px;font-size:15px;font-weight:700;background:var(--accent);color:#09201d;flex:1;min-width:130px}
+button.secondary{background:#34465d;color:#fff}button:disabled{opacity:.45}
+.status{padding:10px 12px;border-radius:10px;background:#111d2c;color:var(--muted);margin-top:12px;line-height:1.6}
+small{color:var(--muted)}.hidden{display:none}
+</style>
+</head>
+<body>
+<main>
+<header>
+<h1>ECHO LIFE</h1>
+<p>النسخة التجريبية الأولى — اختبار كاميرا الهاتف والمايكروفون فقط</p>
+</header>
+
+<section class="panel">
+<h2>1) الكاميرا</h2>
+<p>اضغط تشغيل الكاميرا واسمح لمتصفحك باستخدام الكاميرا. يفضّل اختيار الكاميرا الخلفية.</p>
+<video id="video" autoplay playsinline muted></video>
+<div class="actions">
+<button id="startCamera">تشغيل الكاميرا</button>
+<button id="capture" class="secondary" disabled>التقاط صورة</button>
+<button id="stopCamera" class="secondary" disabled>إيقاف الكاميرا</button>
+</div>
+<div id="cameraStatus" class="status">الكاميرا لم تبدأ بعد.</div>
+<canvas id="canvas" class="hidden"></canvas>
+<img id="photo" class="hidden" alt="الصورة الملتقطة">
+</section>
+
+<section class="panel">
+<h2>2) المايكروفون</h2>
+<p>هذا الزر يختبر إذن المايكروفون فقط. لا يتم إرسال الصوت إلى أي خادم في هذه النسخة.</p>
+<div class="actions">
+<button id="testMic">اختبار المايكروفون</button>
+<button id="stopMic" class="secondary" disabled>إيقاف المايكروفون</button>
+</div>
+<div id="micStatus" class="status">لم يتم اختبار المايكروفون بعد.</div>
+</section>
+
+<section class="panel">
+<h2>3) نتيجة الاختبار</h2>
+<p id="overall">شغّل الكاميرا واختبر المايكروفون حتى نتأكد أن الهاتف يسمح للتطبيق باستخدامهما.</p>
+<small>الخصوصية: هذه الصفحة لا ترفع الصور أو الصوت ولا تحفظهما على خادم.</small>
+</section>
+</main>
+<script>
+const video=document.getElementById('video');
+const canvas=document.getElementById('canvas');
+const photo=document.getElementById('photo');
+const cameraStatus=document.getElementById('cameraStatus');
+const micStatus=document.getElementById('micStatus');
+const overall=document.getElementById('overall');
+let cameraStream=null, micStream=null, cameraOK=false, micOK=false;
+
+function updateOverall(){
+  overall.textContent = cameraOK && micOK
+    ? 'نجح اختبار الكاميرا والمايكروفون. الخطوة التالية: ربط خدمات الذكاء الاصطناعي عبر خادم آمن.'
+    : 'حالة الاختبار — الكاميرا: '+(cameraOK?'جاهزة':'لم تُختبر بنجاح')+'، المايكروفون: '+(micOK?'جاهز':'لم يُختبر بنجاح')+'.';
+}
+document.getElementById('startCamera').onclick=async()=>{
+  try{
+    if(!navigator.mediaDevices?.getUserMedia) throw new Error('المتصفح لا يتيح الكاميرا. افتح الصفحة عبر HTTPS في Chrome.');
+    cameraStream=await navigator.mediaDevices.getUserMedia({video:{facingMode:{ideal:'environment'}},audio:false});
+    video.srcObject=cameraStream;
+    await video.play();
+    cameraOK=true;
+    cameraStatus.textContent='الكاميرا تعمل. وجّه الهاتف إلى غرض غير شخصي للتجربة.';
+    document.getElementById('capture').disabled=false;
+    document.getElementById('stopCamera').disabled=false;
+    updateOverall();
+  }catch(e){cameraStatus.textContent='تعذّر تشغيل الكاميرا: '+e.message;}
+};
+document.getElementById('capture').onclick=()=>{
+  if(!video.videoWidth) return;
+  canvas.width=video.videoWidth; canvas.height=video.videoHeight;
+  canvas.getContext('2d').drawImage(video,0,0);
+  photo.src=canvas.toDataURL('image/jpeg',0.85);
+  photo.classList.remove('hidden');
+  cameraStatus.textContent='تم التقاط صورة تجريبية وعرضها على الهاتف فقط؛ لم تُرسل إلى أي API.';
+};
+document.getElementById('stopCamera').onclick=()=>{
+  cameraStream?.getTracks().forEach(t=>t.stop()); cameraStream=null;
+  video.srcObject=null; cameraOK=false;
+  document.getElementById('capture').disabled=true;
+  document.getElementById('stopCamera').disabled=true;
+  cameraStatus.textContent='تم إيقاف الكاميرا.'; updateOverall();
+};
+document.getElementById('testMic').onclick=async()=>{
+  try{
+    if(!navigator.mediaDevices?.getUserMedia) throw new Error('افتح الصفحة عبر HTTPS في Chrome.');
+    micStream=await navigator.mediaDevices.getUserMedia({audio:true,video:false});
+    micOK=true; micStatus.textContent='المايكروفون جاهز وتم منح الإذن. لم يتم تسجيل أو إرسال كلام.';
+    document.getElementById('stopMic').disabled=false; updateOverall();
+  }catch(e){micStatus.textContent='تعذّر تشغيل المايكروفون: '+e.message;}
+};
+document.getElementById('stopMic').onclick=()=>{
+  micStream?.getTracks().forEach(t=>t.stop()); micStream=null; micOK=false;
+  document.getElementById('stopMic').disabled=true;
+  micStatus.textContent='تم إيقاف المايكروفون.'; updateOverall();
+};
+</script>
+</body>
+</html>
